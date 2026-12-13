@@ -30,7 +30,7 @@ export function useNodeStatus({
       .filter(
         (msg) =>
           msg.kind === "data" &&
-          msg.channel === channel &&
+          msg.channel.startsWith(`${channel}:`) &&
           msg.topic === topic &&
           msg.data.nodeId === nodeId
       )

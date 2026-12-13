@@ -30,7 +30,7 @@ export const AnthropicExecutor: NodeExecutor<AnthropicData> = async ({
   publish,
 }) => {
   await publish(
-    AnthropicChannel().status({
+    AnthropicChannel(userId).status({
       nodeId,
       status: "loading",
     }),
@@ -38,7 +38,7 @@ export const AnthropicExecutor: NodeExecutor<AnthropicData> = async ({
 
   if (!data.variableName) {
     await publish(
-      AnthropicChannel().status({
+      AnthropicChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -48,7 +48,7 @@ export const AnthropicExecutor: NodeExecutor<AnthropicData> = async ({
 
   if (!data.credentialId) {
       await publish(
-        AnthropicChannel().status({
+        AnthropicChannel(userId).status({
           nodeId,
           status: "error",
         }),
@@ -59,7 +59,7 @@ export const AnthropicExecutor: NodeExecutor<AnthropicData> = async ({
 
   if (!data.userPrompt) {
   await publish(
-    AnthropicChannel().status({
+    AnthropicChannel(userId).status({
       nodeId,
       status: "error",
     })
@@ -74,40 +74,43 @@ export const AnthropicExecutor: NodeExecutor<AnthropicData> = async ({
     ? Handlebars.compile(data.systemPrompt)(context)
     : "You are a helpful assistant.";
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
-  const credential = await step.run("get-credential", () =>{
-    return prisma.credential.findUnique({
-  where: {
-    id: data.credentialId,
-    userId,
-  },
-});
-  });
-
-if (!credential) {
-  throw new NonRetriableError("Anthropic node: Credential not found");
-}
-
-  const Anthropic = createAnthropic({
-    apiKey: decrypt(credential.value),
-  });
-
   try {
-    const { steps } = await step.ai.wrap("Anthropic-generate-text", generateText, {
-      model: Anthropic("claude-sonnet-4-5"),
-      system: systemPrompt,
-      prompt: userPrompt,
-      experimental_telemetry: {
-        isEnabled: true,
-        recordInputs: true,
-        recordOutputs: true,
-      },
+    const text = await step.run("generate-text", async () => {
+      const credential = await prisma.credential.findUnique({
+        where: {
+          id: data.credentialId,
+          userId,
+          type: "ANTHROPIC",
+        },
+        select: {
+          value: true,
+        },
+      });
+
+      if (!credential) {
+        throw new NonRetriableError(
+          "Anthropic node: Credential not found or provider mismatch"
+        );
+      }
+
+      const client = createAnthropic({
+        apiKey: decrypt(credential.value),
+      });
+
+      const result = await generateText({
+        model: client("claude-sonnet-4-5"),
+        system: systemPrompt,
+        prompt: userPrompt,
+        experimental_telemetry: {
+          isEnabled: false,
+        },
+      });
+
+      return result.text;
     });
 
-    const text =
-      steps[0].content[0].type === "text" ? steps[0].content[0].text : "";
-
     await publish(
-      AnthropicChannel().status({
+      AnthropicChannel(userId).status({
         nodeId,
         status: "success",
       }),
@@ -121,7 +124,7 @@ if (!credential) {
     };
   } catch (error) {
     await publish(
-      AnthropicChannel().status({
+      AnthropicChannel(userId).status({
         nodeId,
         status: "error",
       }),

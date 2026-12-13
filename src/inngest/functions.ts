@@ -4,25 +4,17 @@ import prisma from "@/lib/prisma";
 import { topologicalSort } from "./utils";
 import { ExecutionStatus, NodeType } from "@prisma/client";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
-import { httpRequestChannel } from "./channels/http-request";
-import { manualTriggerChannel } from "./channels/manual-trigger";
-import { googleFormTriggerChannel } from "./channels/google-form-trigger";
-import { stripeTriggerChannel } from "./channels/stripe-trigger";
-import { geminiChannel } from "./channels/gemini";
-import { openAiChannel } from "./channels/openai";
-import { AnthropicChannel } from "./channels/anthropic";
-import { discordChannel } from "./channels/discord";
-import { slackChannel } from "./channels/slack";
 
 export const executeWorkflow = inngest.createFunction(
 {
   id: "execute-workflow",
   retries: 0, // TODO: REMOVE IN PRODUCTION
   onFailure: async ({ event, step }) => {
-    return prisma.execution.update({
+    if (!event.data.event.id) return;
+    return prisma.execution.updateMany({
       where: { inngestEventId: event.data.event.id },
       data: {
-        status: ExecutionStatus.FAILED,
+        status: ExecutionStatus.FAILED, completedAt: new Date(),
         error: event.data.error.message,
         errorStack: event.data.error.stack,
       },
@@ -32,24 +24,13 @@ export const executeWorkflow = inngest.createFunction(
 ,
   {
     event: "workflows/execute.workflow",
-    channels: [
-      httpRequestChannel(),
-      manualTriggerChannel(),
-      googleFormTriggerChannel(),
-      stripeTriggerChannel(),
-      geminiChannel(),
-      openAiChannel(),
-      AnthropicChannel(),
-      discordChannel(),
-      slackChannel(),
-    ],
   },
   async ({ event, step, publish }) => {
     const inngestEventId = event.id;
     const workflowId = event.data.workflowId;
 
     if (!inngestEventId || !workflowId) {
-      throw new NonRetriableError("Event Id or workflow ID provided");
+      throw new NonRetriableError("Missing event ID or workflow ID");
     }
 
     await step.run("create-execution", async () => {

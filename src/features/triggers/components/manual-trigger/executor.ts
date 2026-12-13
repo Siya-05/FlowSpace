@@ -4,13 +4,14 @@ import { manualTriggerChannel } from "@/inngest/channels/manual-trigger";
 type ManualTriggerData = Record<string, unknown>;
 
 export const manualTriggerExecutor: NodeExecutor<ManualTriggerData> = async ({
+  userId,
   nodeId,
   context,
   step,
   publish,
 }) => {
       await publish(
-        manualTriggerChannel().status({
+        manualTriggerChannel(userId).status({
           nodeId,
           status: "loading",
         }),
@@ -22,7 +23,7 @@ export const manualTriggerExecutor: NodeExecutor<ManualTriggerData> = async ({
   // TODO: Publish "success" state for manual trigger
 
         await publish(
-        manualTriggerChannel().status({
+        manualTriggerChannel(userId).status({
           nodeId,
           status: "success",
         }),

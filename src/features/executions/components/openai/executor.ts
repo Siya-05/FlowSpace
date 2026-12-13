@@ -30,7 +30,7 @@ export const OpenAiExecutor: NodeExecutor<OpenAiData> = async ({
   publish,
 }) => {
   await publish(
-    openAiChannel().status({
+    openAiChannel(userId).status({
       nodeId,
       status: "loading",
     }),
@@ -38,7 +38,7 @@ export const OpenAiExecutor: NodeExecutor<OpenAiData> = async ({
 
   if (!data.variableName) {
     await publish(
-      openAiChannel().status({
+      openAiChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -48,17 +48,17 @@ export const OpenAiExecutor: NodeExecutor<OpenAiData> = async ({
 
   if (!data.credentialId) {
     await publish(
-      openAiChannel().status({
+      openAiChannel(userId).status({
         nodeId,
         status: "error",
       }),
     );
-    throw new NonRetriableError("Gemini node: Credential is missing");
+    throw new NonRetriableError("OpenAI node: Credential is missing");
   }
 
   if (!data.userPrompt) {
     await publish(
-      openAiChannel().status({
+      openAiChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -72,40 +72,43 @@ export const OpenAiExecutor: NodeExecutor<OpenAiData> = async ({
     : "You are a helpful assistant.";
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-  const credential = await step.run("get-credential", () => {
-    return prisma.credential.findUnique({
-      where: {
-        id: data.credentialId,
-        userId,
-      },
-    });
-  });
-
-  if (!credential) {
-    throw new NonRetriableError("Gemini node: Credential not found");
-  }
-
-  const openai = createOpenAI({
-    apiKey: decrypt(credential.value),
-  });
-
   try {
-    const { steps } = await step.ai.wrap("openai-generate-text", generateText, {
-      model: openai("gpt-3.5-turbo"),
-      system: systemPrompt,
-      prompt: userPrompt,
-      experimental_telemetry: {
-        isEnabled: true,
-        recordInputs: true,
-        recordOutputs: true,
-      },
-    });
+    const text = await step.run("generate-text", async () => {
+      const credential = await prisma.credential.findUnique({
+        where: {
+          id: data.credentialId,
+          userId,
+          type: "OPENAI",
+        },
+        select: {
+          value: true,
+        },
+      });
 
-    const text =
-      steps[0].content[0].type === "text" ? steps[0].content[0].text : "";
+      if (!credential) {
+        throw new NonRetriableError(
+          "OpenAI node: Credential not found or provider mismatch"
+        );
+      }
+
+      const client = createOpenAI({
+        apiKey: decrypt(credential.value),
+      });
+
+      const result = await generateText({
+        model: client("gpt-3.5-turbo"),
+        system: systemPrompt,
+        prompt: userPrompt,
+        experimental_telemetry: {
+          isEnabled: false,
+        },
+      });
+
+      return result.text;
+    });
 
     await publish(
-      openAiChannel().status({
+      openAiChannel(userId).status({
         nodeId,
         status: "success",
       }),
@@ -119,7 +122,7 @@ export const OpenAiExecutor: NodeExecutor<OpenAiData> = async ({
     };
   } catch (error) {
     await publish(
-      openAiChannel().status({
+      openAiChannel(userId).status({
         nodeId,
         status: "error",
       }),

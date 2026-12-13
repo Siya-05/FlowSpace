@@ -8,15 +8,13 @@ import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 interface PageProps {
-  params: {
-    workflowId: string;
-  };
+  params: Promise<{ workflowId: string }>;
 }
 
 const Page = async ({ params }: PageProps) => {
   await requireAuth();
 
-  const { workflowId } = params; // NO await here
+  const { workflowId } = await params;
   prefetchWorkflow(workflowId);
 
   return (

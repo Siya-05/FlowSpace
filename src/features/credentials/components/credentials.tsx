@@ -122,7 +122,7 @@ const credentialLogos: Record<CredentialType, string> = {
   [CredentialType.GEMINI]: "/logos/gemini.svg",
 };
 
-export const CredentialItem = ({ data }: { data: Credential }) => {
+export const CredentialItem = ({ data }: { data: Omit<Credential, "value"> }) => {
   const removeCredential = useRemoveCredential();
 
   const handleRemove = () => removeCredential.mutate({ id: data.id });

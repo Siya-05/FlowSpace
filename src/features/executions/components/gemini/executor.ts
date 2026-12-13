@@ -30,7 +30,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   publish,
 }) => {
   await publish(
-    geminiChannel().status({
+    geminiChannel(userId).status({
       nodeId,
       status: "loading",
     }),
@@ -38,7 +38,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
   if (!data.variableName) {
     await publish(
-      geminiChannel().status({
+      geminiChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -48,7 +48,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
   if (!data.credentialId) {
     await publish(
-      geminiChannel().status({
+      geminiChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -58,7 +58,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
   if (!data.userPrompt) {
     await publish(
-      geminiChannel().status({
+      geminiChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -72,40 +72,43 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     : "You are a helpful assistant.";
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-  const credential = await step.run("get-credential", () => {
-    return prisma.credential.findUnique({
-      where: {
-        id: data.credentialId,
-        userId,
-      },
-    });
-  });
-
-  if (!credential) {
-    throw new NonRetriableError("Gemini node: Credential not found");
-  }
-
-  const google = createGoogleGenerativeAI({
-    apiKey: decrypt(credential.value),
-  });
-
   try {
-    const { steps } = await step.ai.wrap("gemini-generate-text", generateText, {
-      model: google("gemini-2.5-flash"),
-      system: systemPrompt,
-      prompt: userPrompt,
-      experimental_telemetry: {
-        isEnabled: true,
-        recordInputs: true,
-        recordOutputs: true,
-      },
-    });
+    const text = await step.run("generate-text", async () => {
+      const credential = await prisma.credential.findUnique({
+        where: {
+          id: data.credentialId,
+          userId,
+          type: "GEMINI",
+        },
+        select: {
+          value: true,
+        },
+      });
 
-    const text =
-      steps[0].content[0].type === "text" ? steps[0].content[0].text : "";
+      if (!credential) {
+        throw new NonRetriableError(
+          "Gemini node: Credential not found or provider mismatch"
+        );
+      }
+
+      const client = createGoogleGenerativeAI({
+        apiKey: decrypt(credential.value),
+      });
+
+      const result = await generateText({
+        model: client("gemini-3.5-flash-lite"),
+        system: systemPrompt,
+        prompt: userPrompt,
+        experimental_telemetry: {
+          isEnabled: false,
+        },
+      });
+
+      return result.text;
+    });
 
     await publish(
-      geminiChannel().status({
+      geminiChannel(userId).status({
         nodeId,
         status: "success",
       }),
@@ -119,7 +122,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     };
   } catch (error) {
     await publish(
-      geminiChannel().status({
+      geminiChannel(userId).status({
         nodeId,
         status: "error",
       }),

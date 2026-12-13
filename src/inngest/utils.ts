@@ -1,4 +1,4 @@
-import { Connection, Node } from "@/generated/prisma";
+import type { Connection, Node } from "@prisma/client";
 import toposort from "toposort";
 import { inngest } from "./client";
 import { createId } from "@paralleldrive/cuid2";
@@ -16,25 +16,10 @@ export const topologicalSort = (
     conn.toNodeId,
   ]);
 
-  const connectedNodeIds = new Set<string>();
-
-  for (const conn of connections) {
-    connectedNodeIds.add(conn.fromNodeId);
-    connectedNodeIds.add(conn.toNodeId);
-  }
-
-  for (const node of nodes) {
-    if (!connectedNodeIds.has(node.id)) {
-      edges.push([node.id, node.id]);
-    }
-  }
-
   let sortedNodeIds: string[];
 
   try {
-    sortedNodeIds = toposort(edges);
-    // Remove duplicates (from self-edges)
-    sortedNodeIds = [...new Set(sortedNodeIds)];
+    sortedNodeIds = toposort.array(nodes.map((node) => node.id), edges);
   } catch (error) {
     if (error instanceof Error && error.message.includes("Cyclic")) {
       throw new Error("Workflow contains a cycle");

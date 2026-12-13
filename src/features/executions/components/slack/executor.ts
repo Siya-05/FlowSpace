@@ -1,3 +1,4 @@
+import { validateOutboundUrl } from "@/lib/outbound-url";
 import type { NodeExecutor } from "@/features/executions/types";
 import { NonRetriableError } from "inngest";
 import Handlebars from "handlebars";
@@ -18,6 +19,7 @@ type SlackData = {
 };
 
 export const slackExecutor: NodeExecutor<SlackData> = async ({
+  userId,
   data,
   nodeId,
   context,
@@ -25,7 +27,7 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
   publish,
 }) => {
   await publish(
-    slackChannel().status({
+    slackChannel(userId).status({
       nodeId,
       status: "loading",
     }),
@@ -33,7 +35,7 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
 
   if (!data.content) {
     await publish(
-      slackChannel().status({
+      slackChannel(userId).status({
         nodeId,
         status: "error",
       }),
@@ -46,25 +48,28 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
   const content = decode(rawContent);
 
   try {
-    const result = await step.run("discord-webhook", async () => {
+    const result = await step.run("slack-webhook", async () => {
     if (!data.webhookUrl) {
     await publish(
-      slackChannel().status({
+      slackChannel(userId).status({
         nodeId,
         status: "error",
       }),
     );
     throw new NonRetriableError("Webhook URL is missing");
   }
-      await ky.post(data.webhookUrl!, {
+      await ky.post(validateOutboundUrl(data.webhookUrl!, "slack"), {
+        redirect: "error",
+        retry: 0,
+        timeout: 15000,
         json: {
-          content: content,
+          text: content,
         },
       });
 
       if (!data.variableName) {
         await publish(
-          slackChannel().status({
+          slackChannel(userId).status({
             nodeId,
             status: "error",
           }),
@@ -81,7 +86,7 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
     });
 
     await publish(
-      slackChannel().status({
+      slackChannel(userId).status({
         nodeId,
         status: "success",
       }),
@@ -90,7 +95,7 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
     return result;
   } catch (error) {
     await publish(
-      slackChannel().status({
+      slackChannel(userId).status({
         nodeId,
         status: "error",
       }),

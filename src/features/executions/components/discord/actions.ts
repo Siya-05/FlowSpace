@@ -1,5 +1,7 @@
 "use server";
 
+import { requireRealtimeUserId } from "@/lib/realtime-auth";
+
 import { getSubscriptionToken, type Realtime } from "@inngest/realtime";
 import { discordChannel } from "@/inngest/channels/discord";
 import { inngest } from "@/inngest/client";
@@ -11,7 +13,7 @@ export type DiscordToken = Realtime.Token<
 
 export async function fetchDiscordRealtimeToken(): Promise<DiscordToken> {
   const token = await getSubscriptionToken(inngest, {
-    channel: discordChannel(),
+    channel: discordChannel(await requireRealtimeUserId()),
     topics: ["status"],
   });
 

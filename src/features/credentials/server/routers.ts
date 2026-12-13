@@ -1,17 +1,26 @@
+import { TRPCError } from "@trpc/server";
 import { PAGINATION } from "@/config/constants";
 import { db } from "@/lib/db";
 import {
   createTRPCRouter,
-  premiumProcedure,
   protectedProcedure,
 } from "@/trpc/init";
-import { generateSlug } from "random-word-slugs";
+import type { Prisma } from "@prisma/client";
 import z from "zod";
 import { CredentialType } from "@prisma/client";
 import { encrypt } from "@/lib/encryption";
 
+const credentialSelect = {
+  id: true,
+  name: true,
+  type: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.CredentialSelect;
+
 export const credentialsRouter = createTRPCRouter({
-  create: premiumProcedure
+  create: protectedProcedure
     .input(
       z.object({
         name: z.string().min(1, "Name is required"),
@@ -23,6 +32,7 @@ export const credentialsRouter = createTRPCRouter({
       const { name, value, type } = input;
 
       return db.credential.create({
+        select: credentialSelect,
         data: {
           name,
           userId: ctx.auth.user.id,
@@ -36,6 +46,7 @@ export const credentialsRouter = createTRPCRouter({
     .input(z.object({ id: z.string() }))
     .mutation(({ ctx, input }) => {
       return db.credential.delete({
+        select: credentialSelect,
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
@@ -49,13 +60,36 @@ export const credentialsRouter = createTRPCRouter({
         id: z.string(),
         name: z.string().min(1, "Name is required"),
         type: z.enum(CredentialType),
-        value: z.string().min(1, "Value is required"),
+        value: z.string().optional(),
       })
     )
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       const { id, name, type, value } = input;
 
+      const existing = await db.credential.findFirst({
+        where: {
+          id,
+          userId: ctx.auth.user.id,
+        },
+        select: { type: true },
+      });
+
+      if (!existing) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Credential not found",
+        });
+      }
+
+      if (existing.type !== type && !value?.trim()) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A new API key is required when changing provider",
+        });
+      }
+
       return db.credential.update({
+        select: credentialSelect,
         where: {
           id,
           userId: ctx.auth.user.id,
@@ -63,20 +97,30 @@ export const credentialsRouter = createTRPCRouter({
         data: {
           name,
           type,
-          value: encrypt(value),
+          ...(value?.trim() ? { value: encrypt(value) } : {}),
         },
       });
     }),
 
   getOne: protectedProcedure
     .input(z.object({ id: z.string() }))
-    .query(({ ctx, input }) => {
-      return db.credential.findFirst({
+    .query(async ({ ctx, input }) => {
+      const result = await db.credential.findFirst({
+        select: credentialSelect,
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
         },
       });
+
+      if (!result) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Credential not found",
+        });
+      }
+
+      return result;
     }),
 
   getMany: protectedProcedure
@@ -96,6 +140,7 @@ export const credentialsRouter = createTRPCRouter({
 
       const [items, totalCount] = await Promise.all([
         db.credential.findMany({
+        select: credentialSelect,
           skip: (page - 1) * pageSize,
           take: pageSize,
           where: {
@@ -143,6 +188,7 @@ export const credentialsRouter = createTRPCRouter({
       const { type } = input;
 
       return db.credential.findMany({
+        select: credentialSelect,
         where: {
           type,
           userId: ctx.auth.user.id,

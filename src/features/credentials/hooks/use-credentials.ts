@@ -22,7 +22,7 @@ export const useCreateCredential = () => {
       onSuccess: (data) => {
         toast.success(`Credential "${data.name}" created`);
         queryClient.invalidateQueries(
-          trpc.credentials.getMany.queryOptions({})
+          trpc.credentials.getMany.queryFilter()
         );
       },
       onError: (error) => {
@@ -42,7 +42,7 @@ export const useRemoveCredential = () => {
         toast.success(`Credential "${data.name}" removed`);
 
         queryClient.invalidateQueries(
-          trpc.credentials.getMany.queryOptions()
+          trpc.credentials.getMany.queryFilter()
         );
 
         queryClient.invalidateQueries(
@@ -69,7 +69,7 @@ export const useUpdateCredentialName = () => {
     trpc.credentials.update.mutationOptions({
       onSuccess: (data) => {
         toast.success(`Credential "${data.name}" updated`);
-        queryClient.invalidateQueries(trpc.credentials.getMany.queryOptions({}),
+        queryClient.invalidateQueries(trpc.credentials.getMany.queryFilter(),
       );
         queryClient.invalidateQueries(
           trpc.credentials.getOne.queryOptions({ id: data.id }),
@@ -90,7 +90,7 @@ export const useUpdateCredential = () => {
     trpc.credentials.update.mutationOptions({
       onSuccess: (data) => {
         toast.success(`Credential "${data.name}" saved`);
-        queryClient.invalidateQueries(trpc.credentials.getMany.queryOptions({}),
+        queryClient.invalidateQueries(trpc.credentials.getMany.queryFilter(),
       );
         queryClient.invalidateQueries(
           trpc.credentials.getOne.queryOptions({ id: data.id }),

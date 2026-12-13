@@ -8,13 +8,13 @@ import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 type Props = {
-  searchParams: SearchParams;
+  searchParams: Promise<SearchParams>;
 };
 
 const Page = async ({ searchParams }: Props) => {
   await requireAuth();
 
-  const params = await credentialsParamsLoader(searchParams);
+  const params = await credentialsParamsLoader(await searchParams);
   prefetchCredentials(params);
   
   return (

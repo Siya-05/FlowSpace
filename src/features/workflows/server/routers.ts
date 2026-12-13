@@ -2,7 +2,6 @@ import { PAGINATION } from "@/config/constants";
 import { db } from "@/lib/db";
 import {
   createTRPCRouter,
-  premiumProcedure,
   protectedProcedure,
 } from "@/trpc/init";
 import { generateSlug } from "random-word-slugs";
@@ -30,7 +29,7 @@ export const workflowsRouter = createTRPCRouter({
       return workflow;
     }),
 
-  create: premiumProcedure.mutation(({ ctx }) => {
+  create: protectedProcedure.mutation(({ ctx }) => {
     return db.workflow.create({
       data: {
         name: generateSlug(3),

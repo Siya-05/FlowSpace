@@ -22,7 +22,7 @@ export const useCreateWorkflow = () => {
       onSuccess: (data) => {
         toast.success(`Workflow "${data.name}" created`);
         queryClient.invalidateQueries(
-          trpc.workflows.getMany.queryOptions({})
+          trpc.workflows.getMany.queryFilter()
         );
       },
       onError: (error) => {
@@ -42,7 +42,7 @@ export const useRemoveWorkflow = () => {
         toast.success(`Workflow "${data.name}" removed`);
 
         queryClient.invalidateQueries(
-          trpc.workflows.getMany.queryOptions()
+          trpc.workflows.getMany.queryFilter()
         );
 
         queryClient.invalidateQueries(
@@ -69,7 +69,7 @@ export const useUpdateWorkflowName = () => {
     trpc.workflows.updateName.mutationOptions({
       onSuccess: (data) => {
         toast.success(`Workflow "${data.name}" updated`);
-        queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}),
+        queryClient.invalidateQueries(trpc.workflows.getMany.queryFilter(),
       );
         queryClient.invalidateQueries(
           trpc.workflows.getOne.queryOptions({ id: data.id }),
@@ -90,7 +90,7 @@ export const useUpdateWorkflow = () => {
     trpc.workflows.update.mutationOptions({
       onSuccess: (data) => {
         toast.success(`Workflow "${data.name}" saved`);
-        queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}),
+        queryClient.invalidateQueries(trpc.workflows.getMany.queryFilter(),
       );
         queryClient.invalidateQueries(
           trpc.workflows.getOne.queryOptions({ id: data.id }),

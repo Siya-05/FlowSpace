@@ -8,7 +8,6 @@ import {
   useUpdateCredential,
   useSuspenseCredential,
 } from "../hooks/use-credentials";
-import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -41,7 +40,7 @@ import Link from "next/link";
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
   type: z.enum(CredentialType),
-  value: z.string().min(1, "API key is required"),
+  value: z.string(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -59,7 +58,7 @@ const credentialTypeOptions = [
   },
   {
     value: CredentialType.GEMINI,
-    label: "OpenAI",
+    label: "Google Gemini",
     logo: "/logos/gemini.svg",
   },
 ];
@@ -69,7 +68,7 @@ interface CredentialFormProps {
     id?: string;
     name: string;
     type: CredentialType;
-    value: string;
+
   };
 }
 
@@ -77,20 +76,26 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
   const router = useRouter();
   const createCredential = useCreateCredential();
   const updateCredential = useUpdateCredential();
-  const { handleError, modal } = useUpgradeModal();
 
   const isEdit = !!initialData?.id;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: initialData || {
-      name: "",
-      type: CredentialType.OPENAI,
+    defaultValues: {
+      name: initialData?.name ?? "",
+      type: initialData?.type ?? CredentialType.OPENAI,
       value: "",
     },
   });
 
   const onSubmit = async (values: FormValues) => {
+    if ((!isEdit || values.type !== initialData?.type) && !values.value.trim()) {
+      form.setError("value", {
+        message: "API key is required",
+      });
+      return;
+    }
+
     if (isEdit && initialData?.id) {
       await updateCredential.mutateAsync({
         id: initialData.id,
@@ -101,16 +106,13 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
         onSuccess: (data) => {
           router.push(`/credentials/${data.id}`);
         },
-        onError: (error) => {
-          handleError(error);
-        },
+        
       });
     }
   };
 
   return (
     <>
-      {modal}
 
       <Card className="shadow-none">
         <CardHeader>
@@ -134,7 +136,7 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="My API key" {...field} />
+                      <Input placeholder="My API key" {...field} autoComplete="off" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -187,7 +189,7 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
                   <FormItem>
                     <FormLabel>API Key</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="sk-..." {...field} />
+                      <Input type="password" placeholder={isEdit ? "Leave blank to keep existing key" : "Enter API key"} {...field} autoComplete="new-password" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

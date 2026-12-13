@@ -1,6 +1,3 @@
-// scripts/list-gemini-models.ts
-import { GoogleGenerativeAI } from "@google/generative-ai";
-
 async function main() {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
@@ -8,15 +5,21 @@ async function main() {
     throw new Error("Missing GOOGLE_GENERATIVE_AI_API_KEY");
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const models = await genAI.listModels();
-
-  console.log(
-    models.models.map((m) => ({
-      name: m.name,
-      supportedMethods: m.supportedGenerationMethods,
-    }))
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models",
+    {
+      headers: {
+        "x-goog-api-key": apiKey,
+      },
+    },
   );
+
+  if (!response.ok) {
+    throw new Error(`Model listing failed: ${response.status}`);
+  }
+
+  const result = await response.json();
+  console.log(result.models);
 }
 
 main().catch(console.error);

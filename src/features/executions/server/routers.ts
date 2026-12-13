@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { PAGINATION } from "@/config/constants";
 import { db } from "@/lib/db";
 import {
@@ -10,8 +11,8 @@ export const executionsRouter = createTRPCRouter({
 
   getOne: protectedProcedure
     .input(z.object({ id: z.string() }))
-    .query(({ ctx, input }) => {
-      return db.execution.findFirst({
+    .query(async ({ ctx, input }) => {
+      const result = await db.execution.findFirst({
         where: {
           id: input.id,
           workflow: {userId: ctx.auth.user.id},
@@ -25,6 +26,15 @@ export const executionsRouter = createTRPCRouter({
           },
         }
       });
+
+      if (!result) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Execution not found",
+        });
+      }
+
+      return result;
     }),
 
   getMany: protectedProcedure
