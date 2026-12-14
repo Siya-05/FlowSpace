@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -44,38 +43,6 @@ export function LoginForm() {
     },
   });
 
-const signInGithub = async () => {
-  await authClient.signIn.social(
-    {
-      provider: "github",
-    },
-    {
-      onSuccess: () => {
-        router.push("/");
-      },
-      onError: () => {
-        toast.error("Something went wrong");
-      },
-    }
-  );
-};
-
-const signInGoogle = async () => {
-  await authClient.signIn.social(
-    {
-      provider: "google",
-    },
-    {
-      onSuccess: () => {
-        router.push("/");
-      },
-      onError: () => {
-        toast.error("Something went wrong");
-      },
-    }
-  );
-};
-
 const onSubmit = async (values: LoginFormValues) => {
   await authClient.signIn.email({
     email: values.email,
@@ -102,29 +69,6 @@ return (
         </CardHeader>
 
         <CardContent className="flex flex-col gap-6">
-          {/* OAuth Buttons */}
-          <div className="flex flex-col gap-3">
-            <Button onClick={signInGithub} variant="outline" className="w-full" disabled={isPending}>
-              <Image alt="Gthub" src="/logos/github.svg" width={20} height={20}/>
-              Continue with GitHub
-            </Button>
-            <Button onClick={signInGoogle} variant="outline" className="w-full" disabled={isPending}>
-              <Image alt="Google" src="/logos/google.svg" width={20} height={20}/>
-              Continue with Google
-            </Button>
-          </div>
-
-          {/* Divider */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t"></div>
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-gray-500">Or</span>
-            </div>
-          </div>
-
-          {/* Email & Password Form */}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
